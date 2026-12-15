@@ -269,7 +269,7 @@ describe('signup', () => {
 });
 
 describe('logout', () => {
-  let mockReq: Partial<Request>;
+  let mockReq: Partial<Request> & { user?: { token?: string } };
   let mockRes: Partial<Response>;
   let mockNext: NextFunction;
 
@@ -286,7 +286,7 @@ describe('logout', () => {
   });
 
   it('should return 401 if token is not present', async () => {
-    mockReq.user = {} as any;
+    mockReq.user = {};
 
     await logout(mockReq as Request, mockRes as Response, mockNext);
 
@@ -298,7 +298,7 @@ describe('logout', () => {
   });
 
   it('should return 401 if token is undefined', async () => {
-    mockReq.user = { token: undefined } as any;
+    mockReq.user = { token: undefined };
 
     await logout(mockReq as Request, mockRes as Response, mockNext);
 
@@ -311,7 +311,7 @@ describe('logout', () => {
 
   it('should successfully logout and blacklist token', async () => {
     const token = 'valid-token-123';
-    mockReq.user = { token } as any;
+    mockReq.user = { token };
 
     (blackListToken as any).mockResolvedValue(undefined);
 
