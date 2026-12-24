@@ -1,0 +1,264 @@
+{
+  "info": {
+    "name": "d3d-backend",
+    "description": "Postman collection for the d3d-backend Express API.\n\nSelect the **d3d Local** or **d3d Production** environment first. Each has its own `baseUrl` and `token`.\n\nAuth: most routes expect `Authorization: Bearer {{token}}`. Run **Auth → Login** (or Signup) first; the token is saved to the selected environment.\n\nSuggested flow:\n1. Signup or Login\n2. Get User\n3. Create Product (copy the `id` from the response)\n4. Create Variant (paste the `id` into `product`)\n5. Get Products / Get Product / Get Variants / Get Variant\n6. Logout\n\nPassword reset flow: Forget Password → Verify OTP → Reset Password. OTP expires after 10 minutes. If `email` matches `TEST_EMAIL`, the backend stores OTP `123456`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "Auth",
+      "description": "Signup, login, password reset, logout and Google login. Only Logout requires a Bearer token.\n\nPassword reset flow: Forget Password → Verify OTP → Reset Password.",
+      "item": [
+        {
+          "name": "Signup",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const { token } = pm.response.json();",
+                  "if (token) pm.environment.set('token', token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "description": "Creates a user and returns a JWT. The token is saved to the selected environment.\n\nValidation:\n- `name` min 3 characters\n- `email` must be valid\n- `password` min 8 characters\n\nSuccess `201`:\n```json\n{\n  \"token\": \"<jwt>\",\n  \"user\": { \"id\": \"...\", \"email\": \"...\", \"name\": \"...\" },\n  \"message\": \"User created successfully!\"\n}\n```\n\nErrors: `400` validation, `409` email already used.",
+            "url": "{{baseUrl}}/api/v1/auth/signup",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test User\",\n  \"email\": \"test@example.com\",\n  \"password\": \"password123\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          }
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const { token } = pm.response.json();",
+                  "if (token) pm.environment.set('token', token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "description": "Authenticates with email and password. The token is saved to the selected environment.\n\nSuccess `200`:\n```json\n{\n  \"token\": \"<jwt>\",\n  \"user\": { \"id\": \"...\", \"email\": \"...\", \"name\": \"...\" },\n  \"message\": \"User authenticated successfully!\"\n}\n```\n\nErrors: `401` invalid email or password.",
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"test@example.com\",\n  \"password\": \"password123\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          }
+        },
+        {
+          "name": "Forget Password",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "description": "Sends a 6-digit OTP email. OTP expires in 10 minutes. If `email` equals `TEST_EMAIL`, the stored OTP is `123456`.\n\nSuccess `200`:\n```json\n{\n  \"email\": \"test@example.com\",\n  \"message\": \"Email sent successfully!\"\n}\n```\n\nErrors: `400` validation or email send failure, `401` email not associated with an account.",
+            "url": "{{baseUrl}}/api/v1/auth/forget-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"test@example.com\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          }
+        },
+        {
+          "name": "Verify OTP",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "description": "Verifies the OTP without consuming it. Reset Password later consumes the OTP.\n\nValidation: `otp` min 6 characters.\n\nSuccess `200`:\n```json\n{\n  \"email\": \"test@example.com\",\n  \"message\": \"OTP verified successfully!\"\n}\n```\n\nErrors: `400` invalid/expired OTP or validation, `401` email not associated with an account.",
+            "url": "{{baseUrl}}/api/v1/auth/verify-otp",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"test@example.com\",\n  \"otp\": \"123456\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          }
+        },
+        {
+          "name": "Reset Password",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "PUT",
+            "description": "Sets a new password after OTP verification. The new password cannot match the previous password. On success the OTP is deleted and a confirmation email is sent.\n\nValidation: `password` min 8 characters.\n\nSuccess `200`:\n```json\n{\n  \"email\": \"test@example.com\",\n  \"message\": \"Password changed successfully!\"\n}\n```\n\nErrors: `400` previous password reused, OTP timeout, email send failure, or validation; `401` email not associated with an account.",
+            "url": "{{baseUrl}}/api/v1/auth/reset-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"test@example.com\",\n  \"otp\": \"123456\",\n  \"password\": \"newpassword123\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "description": "Blacklists the current JWT in Redis for 7 days.\n\nRequires `Authorization: Bearer {{token}}`.\n\nSuccess `200`:\n```json\n{ \"message\": \"Logout successful\" }\n```\n\nErrors: `401` missing, invalid, expired, or already blacklisted token.",
+            "url": "{{baseUrl}}/api/v1/auth/logout"
+          }
+        },
+        {
+          "name": "Google Login",
+          "protocolProfileBehavior": { "followRedirects": false },
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "description": "Starts Google OAuth with `profile` and `email` scopes. Expect a redirect to Google. Open this URL in a browser for the full login flow.\n\nAfter consent, Google calls `/auth/google/callback` and the backend redirects to the frontend:\n- Success: `/account?auth=login&token=<jwt>`\n- Failure: `/account?auth=login&error=true`\n\nThis is not a JSON API.",
+            "url": "{{baseUrl}}/auth/google"
+          }
+        }
+      ]
+    },
+    {
+      "name": "User",
+      "description": "The logged-in user. Requires a Bearer token.",
+      "item": [
+        {
+          "name": "Get User",
+          "request": {
+            "method": "GET",
+            "description": "Returns the authenticated user from the JWT email.\n\nSuccess `200`:\n```json\n{\n  \"user\": {\n    \"email\": \"test@example.com\",\n    \"name\": \"Test User\",\n    \"id\": \"...\"\n  },\n  \"message\": \"User found successfully!\"\n}\n```\n\n`avatar` is also returned when the user has one, for example after signing up with Google.\n\nErrors: `401` unauthorized or user not found.",
+            "url": "{{baseUrl}}/api/v1/user"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Products",
+      "description": "All product routes require a Bearer token. Create Product upserts by generated handle for the current user. Page size is 20.",
+      "item": [
+        {
+          "name": "Create Product",
+          "request": {
+            "method": "POST",
+            "description": "Creates or updates a product for the authenticated user. Brand and categories are upserted by generated handle. Featured image and brand logo URLs are fetched and stored in R2 when possible.\n\nRequired model fields: `title`, `url`, `featuredImage`, `currency`, `brand.title`, `brand.website`.\n\nHandle is generated as `<brand-handle>-<title-handle>`.\n\nSuccess `200` returns the product plus `message: \"Product updated successfully!\"`.\n\nErrors: `401` missing, invalid or expired token, `500` if `brand` or `categories` is missing.",
+            "url": "{{baseUrl}}/api/v1/products/create",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Classic Cotton Tee\",\n  \"url\": \"https://example.com/products/classic-cotton-tee\",\n  \"shortDescription\": \"Soft everyday cotton t-shirt.\",\n  \"description\": \"A midweight cotton tee with a relaxed fit.\",\n  \"featuredImage\": \"https://images.unsplash.com/photo-1521572163474-6864f9cf17ab\",\n  \"features\": [{ \"title\": \"Material\", \"value\": \"100% cotton\" }],\n  \"attributes\": [{ \"title\": \"Fit\", \"value\": \"Regular\" }],\n  \"shipping\": { \"cost\": 5, \"deliveryTime\": \"3-5 business days\" },\n  \"brand\": {\n    \"title\": \"Acme Apparel\",\n    \"logo\": \"https://example.com/logo.png\",\n    \"website\": \"https://acme.example.com\",\n    \"shipping\": { \"cost\": 5, \"deliveryTime\": \"3-5 business days\" }\n  },\n  \"seo\": {\n    \"title\": \"Classic Cotton Tee\",\n    \"description\": \"Soft everyday cotton t-shirt.\"\n  },\n  \"currency\": \"USD\",\n  \"categories\": [\"T-Shirts\", \"Apparel\"]\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          }
+        },
+        {
+          "name": "Get Products",
+          "request": {
+            "method": "GET",
+            "description": "Lists the current user's products with pagination and available brand/category filters.\n\nOptional filters are in the Params tab, switched off by default. Tick the ones you want: `search`, `brand`, `category`, `price`, `sort`.\n\nSuccess `200`:\n```json\n{\n  \"products\": [],\n  \"pagination\": {\n    \"currentPage\": 1,\n    \"nextPage\": 2,\n    \"prevPage\": 0,\n    \"totalCount\": 0,\n    \"totalPages\": 0\n  },\n  \"filter\": { \"brands\": [], \"categories\": [] },\n  \"message\": \"Products returned successfully!\"\n}\n```\n\nErrors: `401` missing, invalid or expired token.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/products?page=1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "products"],
+              "query": [
+                { "key": "page", "value": "1", "description": "1-based page number. Page size is 20." },
+                { "key": "search", "value": "tee", "description": "Case-insensitive match against title or description.", "disabled": true },
+                { "key": "brand", "value": "Acme Apparel", "description": "Brand title or handle. Unknown brand returns an empty list.", "disabled": true },
+                { "key": "category", "value": "T-Shirts", "description": "Category title or handle. Unknown category returns an empty list.", "disabled": true },
+                { "key": "price", "value": "Under $50", "description": "One of: All Prices, Under $50, $50 - $100, $100 - $200, $200 - $500, Above $500. Unknown value returns an empty list.", "disabled": true },
+                { "key": "sort", "value": "Newest", "description": "One of: Newest, Popular, Top Rated, Price: Low to High, Price: High to Low. Default is Newest.", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Product",
+          "request": {
+            "method": "GET",
+            "description": "Returns one product by handle for the authenticated user, plus up to 8 related products that share categories.\n\nSuccess `200`:\n```json\n{\n  \"product\": {},\n  \"relatedProducts\": [],\n  \"message\": \"Products returned successfully!\"\n}\n```\n\nErrors: `401` missing, invalid or expired token, `404` product not found.",
+            "url": "{{baseUrl}}/api/v1/products/acme-apparel-classic-cotton-tee"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Variants",
+      "description": "All variant routes require a Bearer token. Get Variant uses the **product** handle, then matches option query params.",
+      "item": [
+        {
+          "name": "Create Variant",
+          "request": {
+            "method": "POST",
+            "description": "Creates a variant on an existing product owned by the user. Updates the product `options` combinations and `priceRange`. Image URLs are fetched and stored in R2 when possible.\n\n`product` is the product `id` from the Create Product response. `sku` is required and must be unique. Duplicate option combinations return `400`.\n\nSuccess `201`:\n```json\n{\n  \"variant\": {},\n  \"message\": \"Variant created successfully!\"\n}\n```\n\nErrors: `400` missing SKU or duplicate options, `401` missing, invalid or expired token, `404` product does not exist, `500` if `product` is not a valid id or the SKU is already used.",
+            "url": "{{baseUrl}}/api/v1/variants/create",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"product\": \"PASTE_PRODUCT_ID\",\n  \"sku\": \"TEE-BLK-M\",\n  \"price\": 29.99,\n  \"url\": \"https://example.com/products/classic-cotton-tee?variant=black-m\",\n  \"inStock\": true,\n  \"images\": [\"https://images.unsplash.com/photo-1521572163474-6864f9cf17ab\"],\n  \"options\": [\n    { \"title\": \"Color\", \"value\": \"Black\", \"hex\": \"#1a1a1a\" },\n    { \"title\": \"Size\", \"value\": \"M\" }\n  ]\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          }
+        },
+        {
+          "name": "Get Variants",
+          "request": {
+            "method": "GET",
+            "description": "Lists variants for a product, newest first.\n\nSuccess `200`:\n```json\n{\n  \"variants\": [],\n  \"message\": \"Variants returned successfully!\"\n}\n```\n\nErrors: `401` missing, invalid or expired token, `404` product not found, `500` if `product` is not a valid id.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/variants?product=PASTE_PRODUCT_ID",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "variants"],
+              "query": [
+                { "key": "product", "value": "PASTE_PRODUCT_ID", "description": "Product id owned by the authenticated user." }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Variant",
+          "request": {
+            "method": "GET",
+            "description": "Looks up a product by handle, then returns the variant whose options match the query string. If no option query params are sent, the first variant (oldest) is returned.\n\nSuccess `200`:\n```json\n{\n  \"variant\": {},\n  \"message\": \"Variant returned successfully!\"\n}\n```\n\nErrors: `401` missing, invalid or expired token, `404` product not found, `400` variant not found.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/variants/acme-apparel-classic-cotton-tee?Color=Black&Size=M",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "variants", "acme-apparel-classic-cotton-tee"],
+              "query": [
+                { "key": "Color", "value": "Black", "description": "Option title as the key, option value as the value." },
+                { "key": "Size", "value": "M", "description": "Option title as the key, option value as the value." }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Shopify",
+      "description": "Shopify OAuth. Requires a Bearer token. Follow redirects is disabled so the Shopify Location header is visible.",
+      "item": [
+        {
+          "name": "Connect Shopify",
+          "protocolProfileBehavior": { "followRedirects": false },
+          "request": {
+            "method": "GET",
+            "description": "Starts Shopify OAuth for the given shop. Callback path is `/api/v1/shopify/redirect`. Expect a redirect to Shopify. This is not a JSON API.\n\nAfter approval, Shopify calls the callback and the backend redirects to the frontend at `/dashboard?shop=<shop>&token=<accessToken>`.\n\nErrors: `401` missing, invalid or expired token.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/shopify/init?shop=example.myshopify.com",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "shopify", "init"],
+              "query": [
+                { "key": "shop", "value": "example.myshopify.com", "description": "Shopify shop domain, for example example.myshopify.com" }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
