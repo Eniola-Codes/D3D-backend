@@ -1,7 +1,20 @@
-#!/usr/bin/env sh
-. "$(dirname -- "$0")/_/husky.sh"
-
 echo "Running pre-commit checks..."
+
+# Format staged files and re-stage the result
+echo "Formatting staged files..."
+npx lint-staged
+if [ $? -ne 0 ]; then
+  echo "Prettier failed. Commit aborted."
+  exit 1
+fi
+
+# Lint as its own step
+echo "Running lint..."
+npm run lint
+if [ $? -ne 0 ]; then
+  echo "Lint failed. Commit aborted."
+  exit 1
+fi
 
 # Run build
 echo "Running build..."
