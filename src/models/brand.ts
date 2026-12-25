@@ -19,7 +19,6 @@ const brandSchema = new Schema<IBrand>(
     },
     website: {
       type: String,
-      required: true,
     },
     shipping: {
       cost: { type: Number },

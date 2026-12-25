@@ -56,7 +56,7 @@ export const INVALID_CATEGORIES = 'Invalid categories, please try again';
 
 //VARIANT MESSAGES
 export const VARIANT_CREATED_SUCCESSFULLY = 'Variant created successfully!';
+export const VARIANT_UPDATED_SUCCESSFULLY = 'Variant updated successfully!';
 export const VARIANTS_FETCHED_SUCCESSFULLY = 'Variants returned successfully!';
 export const VARIANT_FETCHED_SUCCESSFULLY = 'Variant returned successfully!';
-export const VARIANT_OPTION_ALREADY_EXISTS = 'Variant already exists.';
 export const VARIANT_NOT_FOUND = 'Variant not found';
