@@ -13,7 +13,6 @@ const variantSchema = new Schema<IVariant>(
     },
     sku: {
       type: String,
-      unique: true,
       required: true,
     },
     url: {

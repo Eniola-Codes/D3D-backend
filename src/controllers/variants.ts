@@ -4,16 +4,17 @@ import Variant from '../models/variants';
 import {
   PRODUCT_NOT_FOUND,
   VARIANT_CREATED_SUCCESSFULLY,
-  VARIANT_OPTION_ALREADY_EXISTS,
+  VARIANT_UPDATED_SUCCESSFULLY,
   VARIANTS_FETCHED_SUCCESSFULLY,
   VARIANT_FETCHED_SUCCESSFULLY,
   VARIANT_NOT_FOUND,
 } from '../lib/constants/messages';
-import { generateHandle, getUpdatedPriceRange, resolveImageUrl } from '../lib/utils/product';
+import { generateHandle } from '../lib/utils/product';
 import {
-  getUpdatedProductOptions,
-  hasMatchingVariantOptions,
   findMatchingVariant,
+  getVariantHandleSource,
+  normalizeVariantImages,
+  syncProductVariantState,
 } from '../lib/utils/variant';
 
 export const createVariant = async (req: Request, res: Response, next: NextFunction) => {
@@ -31,22 +32,34 @@ export const createVariant = async (req: Request, res: Response, next: NextFunct
       return;
     }
 
-    const existingVariants = await Variant.find({ product: productDocument._id })
-      .select('options')
-      .lean();
+    const existingVariants = await Variant.find({ product: productDocument._id });
+    const matchingVariant = findMatchingVariant(existingVariants, options);
 
-    if (hasMatchingVariantOptions(existingVariants, options)) {
-      return res.status(400).json({ message: VARIANT_OPTION_ALREADY_EXISTS });
+    if (matchingVariant) {
+      const normalizedImages = await normalizeVariantImages(images, matchingVariant.handle);
+
+      matchingVariant.sku = sku;
+      matchingVariant.price = price;
+      matchingVariant.url = url;
+      matchingVariant.inStock = inStock;
+      matchingVariant.images = normalizedImages;
+      matchingVariant.options = options;
+      await matchingVariant.save();
+
+      await syncProductVariantState(
+        productDocument._id.toString(),
+        productDocument.options,
+        options
+      );
+
+      return res.status(200).json({
+        variant: matchingVariant,
+        message: VARIANT_UPDATED_SUCCESSFULLY,
+      });
     }
 
-    const updatedOptions = getUpdatedProductOptions(productDocument.options, options);
-    const priceRange = getUpdatedPriceRange(productDocument.priceRange, price);
-    const handle = generateHandle(productDocument.handle, sku);
-    const uniqueImages = [...new Set((images ?? []) as string[])];
-    const normalizedImages: string[] = [];
-    for (const image of uniqueImages) {
-      normalizedImages.push(await resolveImageUrl(image, handle, 'product'));
-    }
+    const handle = generateHandle(productDocument.handle, getVariantHandleSource(options) || sku);
+    const normalizedImages = await normalizeVariantImages(images, handle);
 
     const variantDocument = await Variant.create({
       handle,
@@ -61,8 +74,8 @@ export const createVariant = async (req: Request, res: Response, next: NextFunct
 
     await Product.findByIdAndUpdate(productDocument._id, {
       $addToSet: { variants: variantDocument._id },
-      $set: { priceRange, options: updatedOptions },
     });
+    await syncProductVariantState(productDocument._id.toString(), productDocument.options, options);
 
     res.status(201).json({
       variant: variantDocument,
@@ -77,9 +90,16 @@ export const createVariant = async (req: Request, res: Response, next: NextFunct
 export const getVariants = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const userId = (req.user as { id: string }).id;
-    const { product } = req.query;
+    const { handle } = req.body;
 
-    const productDocument = await Product.findOne({ _id: product, user: userId })
+    if (!handle) {
+      return res.status(400).json({ message: 'Product handle is required.' });
+    }
+
+    const productDocument = await Product.findOne({
+      handle: String(handle).toLowerCase(),
+      user: userId,
+    })
       .select('_id')
       .lean();
     if (!productDocument) {

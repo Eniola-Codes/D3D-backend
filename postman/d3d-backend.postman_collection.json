@@ -168,12 +168,41 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "v1", "products"],
               "query": [
-                { "key": "page", "value": "1", "description": "1-based page number. Page size is 20." },
-                { "key": "search", "value": "tee", "description": "Case-insensitive match against title or description.", "disabled": true },
-                { "key": "brand", "value": "Acme Apparel", "description": "Brand title or handle. Unknown brand returns an empty list.", "disabled": true },
-                { "key": "category", "value": "T-Shirts", "description": "Category title or handle. Unknown category returns an empty list.", "disabled": true },
-                { "key": "price", "value": "Under $50", "description": "One of: All Prices, Under $50, $50 - $100, $100 - $200, $200 - $500, Above $500. Unknown value returns an empty list.", "disabled": true },
-                { "key": "sort", "value": "Newest", "description": "One of: Newest, Popular, Top Rated, Price: Low to High, Price: High to Low. Default is Newest.", "disabled": true }
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "1-based page number. Page size is 20."
+                },
+                {
+                  "key": "search",
+                  "value": "tee",
+                  "description": "Case-insensitive match against title or description.",
+                  "disabled": true
+                },
+                {
+                  "key": "brand",
+                  "value": "Acme Apparel",
+                  "description": "Brand title or handle. Unknown brand returns an empty list.",
+                  "disabled": true
+                },
+                {
+                  "key": "category",
+                  "value": "T-Shirts",
+                  "description": "Category title or handle. Unknown category returns an empty list.",
+                  "disabled": true
+                },
+                {
+                  "key": "price",
+                  "value": "Under $50",
+                  "description": "One of: All Prices, Under $50, $50 - $100, $100 - $200, $200 - $500, Above $500. Unknown value returns an empty list.",
+                  "disabled": true
+                },
+                {
+                  "key": "sort",
+                  "value": "Newest",
+                  "description": "One of: Newest, Popular, Top Rated, Price: Low to High, Price: High to Low. Default is Newest.",
+                  "disabled": true
+                }
               ]
             }
           }
@@ -190,13 +219,13 @@
     },
     {
       "name": "Variants",
-      "description": "All variant routes require a Bearer token. Get Variant uses the **product** handle, then matches option query params.",
+      "description": "All variant routes require a Bearer token. Variant identity is the option combination (`title` + `value`). Get Variant uses the **product** handle, then matches option query params.",
       "item": [
         {
           "name": "Create Variant",
           "request": {
             "method": "POST",
-            "description": "Creates a variant on an existing product owned by the user. Updates the product `options` combinations and `priceRange`. Image URLs are fetched and stored in R2 when possible.\n\n`product` is the product `id` from the Create Product response. `sku` is required and must be unique. Duplicate option combinations return `400`.\n\nSuccess `201`:\n```json\n{\n  \"variant\": {},\n  \"message\": \"Variant created successfully!\"\n}\n```\n\nErrors: `400` missing SKU or duplicate options, `401` missing, invalid or expired token, `404` product does not exist, `500` if `product` is not a valid id or the SKU is already used.",
+            "description": "Creates or updates a variant on an existing product owned by the user. The option combination is the unique identifier: if `title` + `value` already match a variant on that product, this request updates that variant instead of creating another one. `sku`, `hex`, `url`, `images`, `price`, and `inStock` can all change. Product `options` and `priceRange` are kept in sync. Image URLs are fetched and stored in R2 when possible.\n\n`product` is the product `id` from the Create Product response. `sku` is required and does not have to be unique.\n\nSuccess `201` when a new option combination is created:\n```json\n{\n  \"variant\": {},\n  \"message\": \"Variant created successfully!\"\n}\n```\n\nSuccess `200` when the option combination already exists:\n```json\n{\n  \"variant\": {},\n  \"message\": \"Variant updated successfully!\"\n}\n```\n\nErrors: `400` missing SKU, `401` missing, invalid or expired token, `404` product does not exist, `500` if `product` is not a valid id.",
             "url": "{{baseUrl}}/api/v1/variants/create",
             "body": {
               "mode": "raw",
@@ -209,14 +238,12 @@
           "name": "Get Variants",
           "request": {
             "method": "GET",
-            "description": "Lists variants for a product, newest first.\n\nSuccess `200`:\n```json\n{\n  \"variants\": [],\n  \"message\": \"Variants returned successfully!\"\n}\n```\n\nErrors: `401` missing, invalid or expired token, `404` product not found, `500` if `product` is not a valid id.",
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/variants?product=PASTE_PRODUCT_ID",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "variants"],
-              "query": [
-                { "key": "product", "value": "PASTE_PRODUCT_ID", "description": "Product id owned by the authenticated user." }
-              ]
+            "description": "Lists every variant for a product, newest first. Send the product handle in the JSON body.\n\nSuccess `200`:\n```json\n{\n  \"variants\": [],\n  \"message\": \"Variants returned successfully!\"\n}\n```\n\nErrors: `400` missing product handle, `401` missing, invalid or expired token, `404` product not found.",
+            "url": "{{baseUrl}}/api/v1/variants",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"handle\": \"acme-apparel-classic-cotton-tee\"\n}",
+              "options": { "raw": { "language": "json" } }
             }
           }
         },
@@ -230,8 +257,16 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "v1", "variants", "acme-apparel-classic-cotton-tee"],
               "query": [
-                { "key": "Color", "value": "Black", "description": "Option title as the key, option value as the value." },
-                { "key": "Size", "value": "M", "description": "Option title as the key, option value as the value." }
+                {
+                  "key": "Color",
+                  "value": "Black",
+                  "description": "Option title as the key, option value as the value."
+                },
+                {
+                  "key": "Size",
+                  "value": "M",
+                  "description": "Option title as the key, option value as the value."
+                }
               ]
             }
           }
@@ -253,7 +288,11 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "v1", "shopify", "init"],
               "query": [
-                { "key": "shop", "value": "example.myshopify.com", "description": "Shopify shop domain, for example example.myshopify.com" }
+                {
+                  "key": "shop",
+                  "value": "example.myshopify.com",
+                  "description": "Shopify shop domain, for example example.myshopify.com"
+                }
               ]
             }
           }
